@@ -9,14 +9,18 @@ import path from 'node:path';
 import { localTtsService } from '../server/localTtsService';
 
 async function main() {
+  const args = new Set(process.argv.slice(2));
+  const force = args.has('--force');
   const profiles = localTtsService.profileManager.listProfiles();
-  console.log(`Pre-generating Kokoro-82M WAV samples for ${profiles.length} distinct voice profiles...`);
+  console.log(
+    `Pre-generating Kokoro-82M WAV samples for ${profiles.length} distinct voice profiles (force=${force})...`
+  );
 
   await localTtsService.queue.ensureModelLoaded();
 
   for (const profile of profiles) {
     const outPath = path.join(localTtsService.samplesDir, `${profile.id}.wav`);
-    if (fs.existsSync(outPath) && fs.statSync(outPath).size > 2000) {
+    if (!force && fs.existsSync(outPath) && fs.statSync(outPath).size > 2000) {
       console.log(`  [SKIP] ${profile.id} (${profile.voiceConfig.kokoroVoiceId}) already exists`);
       continue;
     }

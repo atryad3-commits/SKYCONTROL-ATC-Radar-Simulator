@@ -6,7 +6,13 @@ import {
   DEFAULT_VOICE_PROFILES,
   MAX_VOICE_PROFILES,
 } from '../shared/ttsTypes';
-import { encodeWavPcm16, readWavMetadata } from '../server/wavEncoder';
+import {
+  conditionSpeechWaveform,
+  encodeWavPcm16,
+  readWavMetadata,
+} from '../server/wavEncoder';
+import { prepareTextForKokoro } from '../server/ttsWorker';
+import { LocalAudioDatabase } from '../server/localDatabase';
 import { VoiceProfileManager } from '../server/voiceProfileManager';
 import { ModelManager } from '../server/modelManager';
 import { AudioCacheManager } from '../server/audioCacheManager';
@@ -215,5 +221,73 @@ describe('Local Offline Kokoro-82M Speech Generation Engine', () => {
 
     expect(ok).toBe(true);
     expect(sourceStarted).toBe(true);
+  });
+
+  it('conditions raw speech PCM waveforms (DC removal, silence trim with shoulders, RMS leveling, soft peak ceiling)', () => {
+    const sampleRate = 24000;
+    const silentHead = Math.round(sampleRate * 0.25); // 250ms dead air
+    const activeLen = Math.round(sampleRate * 0.4); // 400ms speech
+    const silentTail = Math.round(sampleRate * 0.25); // 250ms dead air
+    const totalLen = silentHead + activeLen + silentTail;
+
+    const raw = new Float32Array(totalLen);
+    // Inject +0.05 DC offset on silence & speech
+    raw.fill(0.05);
+    for (let i = 0; i < activeLen; i++) {
+      raw[silentHead + i] = 0.05 + Math.sin((i / sampleRate) * 320 * Math.PI * 2) * 0.08;
+    }
+
+    const conditioned = conditionSpeechWaveform(raw, sampleRate);
+    // Trimmed significantly shorter than original 0.9s while preserving ~14ms head + ~22ms tail shoulders
+    expect(conditioned.length).toBeGreaterThan(activeLen);
+    expect(conditioned.length).toBeLessThan(activeLen + Math.round(sampleRate * 0.06));
+
+    // DC offset removed & edge fades cleanly tapered near 0
+    expect(Math.abs(conditioned[0])).toBeLessThan(0.03);
+    expect(Math.abs(conditioned[conditioned.length - 1])).toBeLessThan(0.03);
+
+    // RMS leveled near 0.16 target without exceeding soft ceiling 0.90
+    let sumSq = 0;
+    let peak = 0;
+    for (let i = 0; i < conditioned.length; i++) {
+      sumSq += conditioned[i] * conditioned[i];
+      peak = Math.max(peak, Math.abs(conditioned[i]));
+    }
+    const rms = Math.sqrt(sumSq / conditioned.length);
+    expect(rms).toBeGreaterThan(0.11);
+    expect(rms).toBeLessThan(0.22);
+    expect(peak).toBeLessThanOrEqual(0.901);
+
+    // Prosody prep normalizes separators & closes with terminal punctuation
+    expect(prepareTextForKokoro('BAW452 — descend 3,000 feet ; Q N H 1013', 0.9)).toBe(
+      'BAW452, descend 3,000 feet, Q N H 1013.'
+    );
+  });
+
+  it('upgrades unmodified factory/D-grade voice profiles via schema migration 004 while preserving custom edits', () => {
+    const legacyProfiles = DEFAULT_VOICE_PROFILES.map(p => ({ ...p, voiceConfig: { ...p.voiceConfig } }));
+    // Simulate legacy factory profile from v3 schema (2026-11-15) using old D-grade voice
+    legacyProfiles[0].updatedAt = '2026-11-15T00:00:00.000Z';
+    legacyProfiles[0].voiceConfig.kokoroVoiceId = 'bm_lewis';
+    legacyProfiles[0].speed = 1.04;
+    // Simulate a user-customized profile (later timestamp + custom Grade A speaker)
+    legacyProfiles[1].updatedAt = '2026-12-01T10:00:00.000Z';
+    legacyProfiles[1].speed = 1.11;
+
+    fs.writeFileSync(
+      path.join(tmpDataDir, 'voice-profiles.json'),
+      JSON.stringify(legacyProfiles, null, 2),
+      'utf8'
+    );
+
+    const db = new LocalAudioDatabase(tmpDataDir);
+    expect(db.getDbState().schemaVersion).toBe(4);
+
+    const mgr = new VoiceProfileManager(tmpDataDir);
+    const charon = mgr.getProfile('tower_charon')!;
+    const fenrir = mgr.getProfile('tower_fenrir')!;
+    expect(charon.voiceConfig.kokoroVoiceId).toBe('bm_george');
+    expect(charon.speed).toBe(1.18);
+    expect(fenrir.speed).toBe(1.11);
   });
 });

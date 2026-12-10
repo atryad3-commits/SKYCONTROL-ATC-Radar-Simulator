@@ -67,6 +67,7 @@ describe('LocalAudioDatabase Schema Migrations & Persistence Across Restarts', (
       '001_init_voice_profiles',
       '002_upgrade_audio_library_manifest',
       '003_init_global_audio_settings',
+      '004_upgrade_kokoro_roster_icao',
     ]);
     expect(db1.getSettings()).toMatchObject({
       audioEnabled: DEFAULT_GLOBAL_AUDIO_SETTINGS.audioEnabled,
@@ -92,7 +93,7 @@ describe('LocalAudioDatabase Schema Migrations & Persistence Across Restarts', (
     // Simulated application restart
     const db2 = new LocalAudioDatabase(dataDir);
     const state2 = db2.getDbState();
-    expect(state2.migrations.length).toBe(3); // Idempotent — no duplicate migration rows
+    expect(state2.migrations.length).toBe(CURRENT_AUDIO_DB_SCHEMA_VERSION); // Idempotent — no duplicate migration rows
     expect(db2.getSettings()).toMatchObject({
       audioEnabled: false,
       masterVolume: 0.45,

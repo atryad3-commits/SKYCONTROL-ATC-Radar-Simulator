@@ -539,8 +539,8 @@ export function formatNavigationForSpeech(
       const wpsDisplay = wps.join(', ');
       const wpsSpoken = wps.map(formatWaypointForSpeech).join(', ');
       return {
-        displayText: `${leadDisplay}${starPrefix}proceed direct ${wpsDisplay}, descend to ${altReadable}, expect ILS runway ${rwy}`,
-        spokenText: `${leadSpoken}proceed direct ${wpsSpoken}, descend to ${formatAltitudeForSpeech(alt)}, expect I L S runway ${formatRunwayForSpeech(rwy)}.`,
+        displayText: `${leadDisplay}${starPrefix}direct ${wpsDisplay}, descend ${altReadable}, expect ILS runway ${rwy}`,
+        spokenText: `${leadSpoken}direct ${wpsSpoken}, descend ${formatAltitudeForSpeech(alt)}, expect I L S runway ${formatRunwayForSpeech(rwy)}.`,
       };
     }
     case 'BASE_VECTOR': {
@@ -552,8 +552,8 @@ export function formatNavigationForSpeech(
       const spd = Math.round(nav.speedKt ?? ctx?.targetAirspeed ?? 190);
       const altReadable = alt >= 8000 ? `FL${String(Math.round(alt / 100)).padStart(3, '0')}` : `${alt.toLocaleString('en-US')} ft`;
       return {
-        displayText: `${leadDisplay}turn heading ${hdgStr} for ${sideWord} runway ${rwy}, descend to ${altReadable}, speed ${spd} knots`,
-        spokenText: `${leadSpoken}turn ${formatHeadingForSpeech(hdg)} for ${sideWord} runway ${formatRunwayForSpeech(rwy)}, descend to ${formatAltitudeForSpeech(alt)}, ${formatAirspeedForSpeech(spd)}.`,
+        displayText: `${leadDisplay}heading ${hdgStr}, ${sideWord} runway ${rwy}, descend ${altReadable}, speed ${spd} knots`,
+        spokenText: `${leadSpoken}turn ${formatHeadingForSpeech(hdg)}, ${sideWord} runway ${formatRunwayForSpeech(rwy)}, descend ${formatAltitudeForSpeech(alt)}, ${formatAirspeedForSpeech(spd)}.`,
       };
     }
     case 'FINAL_INTERCEPT': {
@@ -563,8 +563,8 @@ export function formatNavigationForSpeech(
       const alt = nav.altitudeFeet ?? ctx?.targetAltitude ?? 3000;
       const altReadable = alt >= 8000 ? `FL${String(Math.round(alt / 100)).padStart(3, '0')}` : `${alt.toLocaleString('en-US')} ft`;
       return {
-        displayText: `${leadDisplay}turn heading ${hdgStr}, intercept localizer runway ${rwy}, descend to ${altReadable}`,
-        spokenText: `${leadSpoken}turn ${formatHeadingForSpeech(hdg)}, intercept localizer runway ${formatRunwayForSpeech(rwy)}, descend to ${formatAltitudeForSpeech(alt)}.`,
+        displayText: `${leadDisplay}heading ${hdgStr}, intercept localizer runway ${rwy}, descend ${altReadable}`,
+        spokenText: `${leadSpoken}turn ${formatHeadingForSpeech(hdg)}, intercept localizer runway ${formatRunwayForSpeech(rwy)}, descend ${formatAltitudeForSpeech(alt)}.`,
       };
     }
     case 'ILS_VECTORS': {
@@ -576,8 +576,8 @@ export function formatNavigationForSpeech(
       const qnhPart = nav.qnh ? ` QNH ${nav.qnh}` : '';
       const qnhSpoken = nav.qnh ? `, Q N H ${speakDigits(String(nav.qnh))}` : '';
       return {
-        displayText: `${leadDisplay}turn heading ${hdgStr}, descend to ${altReadable}${qnhPart}, cleared ILS runway ${rwy}`,
-        spokenText: `${leadSpoken}turn ${formatHeadingForSpeech(hdg)}, descend to ${formatAltitudeForSpeech(alt)}${qnhSpoken}, cleared I L S runway ${formatRunwayForSpeech(rwy)}.`,
+        displayText: `${leadDisplay}heading ${hdgStr}, descend ${altReadable}${qnhPart}, cleared ILS runway ${rwy}`,
+        spokenText: `${leadSpoken}turn ${formatHeadingForSpeech(hdg)}, descend ${formatAltitudeForSpeech(alt)}${qnhSpoken}, cleared I L S runway ${formatRunwayForSpeech(rwy)}.`,
       };
     }
     case 'ILS_CLEARANCE': {
@@ -594,7 +594,7 @@ export function formatNavigationForSpeech(
       const qnh = nav.qnh ?? 1013;
       return {
         displayText: `${leadDisplay}wind ${windDir} degrees ${windSpd} knots, QNH ${qnh}, runway ${rwy} cleared to land`,
-        spokenText: `${leadSpoken}wind ${speakDigits(windDir)} degrees, ${speakDigits(String(windSpd))} knots, Q N H ${speakDigits(String(qnh))}, runway ${formatRunwayForSpeech(rwy)} cleared to land.`,
+        spokenText: `${leadSpoken}wind ${speakDigits(windDir)}, ${speakDigits(String(windSpd))} knots, Q N H ${speakDigits(String(qnh))}, runway ${formatRunwayForSpeech(rwy)}, cleared to land.`,
       };
     }
     case 'LINE_UP_WAIT': {
@@ -611,7 +611,7 @@ export function formatNavigationForSpeech(
       const qnh = nav.qnh ?? 1013;
       return {
         displayText: `${leadDisplay}wind ${windDir} degrees ${windSpd} knots, QNH ${qnh}, runway ${rwy} cleared for takeoff`,
-        spokenText: `${leadSpoken}wind ${speakDigits(windDir)} degrees, ${speakDigits(String(windSpd))} knots, Q N H ${speakDigits(String(qnh))}, runway ${formatRunwayForSpeech(rwy)} cleared for takeoff.`,
+        spokenText: `${leadSpoken}wind ${speakDigits(windDir)}, ${speakDigits(String(windSpd))} knots, Q N H ${speakDigits(String(qnh))}, runway ${formatRunwayForSpeech(rwy)}, cleared for takeoff.`,
       };
     }
     case 'DEPARTURE_SID': {
@@ -626,30 +626,30 @@ export function formatNavigationForSpeech(
       const altReadable = alt >= 8000 ? `FL${String(Math.round(alt / 100)).padStart(3, '0')}` : `${alt.toLocaleString('en-US')} ft`;
       const sidPrefix = nav.sidName ? `cleared ${nav.sidName} departure, ` : '';
       return {
-        displayText: `${leadDisplay}${sidPrefix}proceed direct ${routeDisplay}, climb maintain ${altReadable}`,
-        spokenText: `${leadSpoken}proceed direct ${routeSpoken}, climb and maintain ${formatAltitudeForSpeech(alt)}.`,
+        displayText: `${leadDisplay}${sidPrefix}direct ${routeDisplay}, climb ${altReadable}`,
+        spokenText: `${leadSpoken}direct ${routeSpoken}, climb ${formatAltitudeForSpeech(alt)}.`,
       };
     }
     case 'CENTER_HANDOFF': {
       const freq = nav.frequency || '132.45';
       return {
-        displayText: `${leadDisplay}radar service terminated, contact Center on ${freq}, good day`,
-        spokenText: `${leadSpoken}radar service terminated, contact Center on ${formatFrequencyForSpeech(freq)}, good day.`,
+        displayText: `${leadDisplay}radar service terminated, contact Center ${freq}, good day`,
+        spokenText: `${leadSpoken}radar service terminated, contact Center ${formatFrequencyForSpeech(freq)}, good day.`,
       };
     }
     case 'GO_AROUND': {
       const alt = nav.altitudeFeet ?? 3000;
       const altReadable = `${alt.toLocaleString('en-US')} ft`;
       return {
-        displayText: `${leadDisplay}go around, climb straight ahead to ${altReadable}`,
-        spokenText: `${leadSpoken}go around, climb straight ahead to ${formatAltitudeForSpeech(alt)}.`,
+        displayText: `${leadDisplay}go around, climb straight ahead ${altReadable}`,
+        spokenText: `${leadSpoken}go around, climb straight ahead ${formatAltitudeForSpeech(alt)}.`,
       };
     }
     case 'PRESENT_HEADING': {
       const hdg = nav.heading ?? ctx?.heading ?? 0;
       const hdgStr = String(((Math.round(hdg) % 360) + 360) % 360).padStart(3, '0');
       return {
-        displayText: `${leadDisplay}cancel route, maintain present heading ${hdgStr}`,
+        displayText: `${leadDisplay}cancel route, present heading ${hdgStr}`,
         spokenText: `${leadSpoken}cancel route, maintain present ${formatHeadingForSpeech(hdg)}.`,
       };
     }
@@ -659,10 +659,10 @@ export function formatNavigationForSpeech(
       const hdgStr = String(((Math.round(hdg) % 360) + 360) % 360).padStart(3, '0');
       const dirWord =
         nav.turnDirection === 'LEFT'
-          ? 'turn left heading'
+          ? 'left heading'
           : nav.turnDirection === 'RIGHT'
-            ? 'turn right heading'
-            : 'fly heading';
+            ? 'right heading'
+            : 'heading';
       return {
         displayText: `${leadDisplay}${dirWord} ${hdgStr}`,
         spokenText: `${leadSpoken}${dirWord.replace(/\s+heading$/, '')} ${formatHeadingForSpeech(hdg)}.`,
@@ -687,8 +687,8 @@ export function buildPilotInitialContact(
     const squawk = ctx.transponder || ctx.squawkCode || '7700';
     const rwy = ctx.assignedRunway || ctx.runway || '27R';
     return {
-      displayText: `Mayday Mayday Mayday! ${facilityBase} Director, ${regOrCsDisplay}${heavyDisplay}, squawking ${squawk}, ${options.emergencyReason}, requesting immediate priority vectors runway ${rwy}!`,
-      spokenText: `Mayday, Mayday, Mayday! ${facilityBase} Director, ${spokenId}, ${formatSquawkForSpeech(squawk, false).replace(/^/, 'squawking ')}, ${options.emergencyReason}, requesting immediate priority vectors runway ${formatRunwayForSpeech(rwy)}!`,
+      displayText: `Mayday Mayday Mayday! ${facilityBase} Director, ${regOrCsDisplay}${heavyDisplay}, squawking ${squawk}, ${options.emergencyReason}, immediate vectors runway ${rwy}!`,
+      spokenText: `Mayday, Mayday, Mayday! ${facilityBase} Director, ${spokenId}, ${formatSquawkForSpeech(squawk, false).replace(/^/, 'squawking ')}, ${options.emergencyReason}, immediate vectors runway ${formatRunwayForSpeech(rwy)}!`,
     };
   }
 
@@ -703,7 +703,7 @@ export function buildPilotInitialContact(
   const alt = Math.round(ctx.altitude ?? 8000);
   const altDisplay = alt >= 8000 ? `FL${String(Math.round(alt / 100)).padStart(3, '0')}` : `${alt.toLocaleString('en-US')} ft`;
   const altSpoken = alt >= 8000 ? formatAltitudeForSpeech(`FL${Math.round(alt / 100)}`) : formatAltitudeForSpeech(alt);
-  const info = options.informationLetter ? `, with information ${options.informationLetter}` : '';
+  const info = options.informationLetter ? `, information ${options.informationLetter}` : '';
 
   if (ctx.assignedWaypoint) {
     return {
@@ -723,7 +723,7 @@ export function buildPilotInitialContact(
 /**
  * Normalizes arbitrary aviation radio transcripts (ATC commands, pilot readbacks, weather updates,
  * squawk calls, registrations, speeds, altitudes, headings, frequencies) into authentic spoken
- * ICAO English with natural comma phrasing pauses for Kokoro-82M / offline TTS.
+ * ICAO English with crisp clause phrasing pauses for Kokoro-82M offline TTS.
  */
 export function formatPhraseForSpeech(rawText: string): string {
   let text = rawText;
@@ -776,8 +776,8 @@ export function formatPhraseForSpeech(rawText: string): string {
 
   // 7. Surface wind
   text = text.replace(
-    /\bwind\s+(\d{3})\s*(?:degrees\s*)?(?:at|\/)?\s*(\d{1,2})(?:\s*(?:knots|kt|kts))?\b/gi,
-    (_, dir: string, spd: string) => `wind ${speakDigits(dir)} degrees, ${speakDigits(spd)} knots`
+    /\bwind\s+(\d{3})\s*(?:degrees\s*|°\s*)?(?:at|\/)?\s*(\d{1,2})(?:\s*(?:knots|kt|kts))?\b/gi,
+    (_, dir: string, spd: string) => `wind ${speakDigits(dir)}, ${speakDigits(spd)} knots`
   );
   text = text.replace(
     /\bgusting\s+(\d{1,2})\s*(?:knots|kt|kts)?\b/gi,
@@ -816,7 +816,16 @@ export function formatPhraseForSpeech(rawText: string): string {
     });
   }
 
-  // 12. Smooth clause punctuation pauses
-  text = text.replace(/\s*·\s*/g, ', ').replace(/[()]/g, ', ');
+  // 12. Strict ICAO condensation & natural clause comma micro-beats
+  text = text
+    .replace(/\bdescend\s+to\b/gi, 'descend')
+    .replace(/\bdescending\s+to\b/gi, 'descending')
+    .replace(/\breduce\s+speed\s+to\b/gi, 'reduce speed')
+    .replace(/\bincrease\s+speed\s+to\b/gi, 'increase speed')
+    .replace(/\bfeet\s+Q\s+N\s+H\b/g, 'feet, Q N H')
+    .replace(/\s*·\s*/g, ', ')
+    .replace(/[()]/g, ', ')
+    .replace(/\s*,\s*,+/g, ', ');
+
   return text.replace(/\s+/g, ' ').trim();
 }

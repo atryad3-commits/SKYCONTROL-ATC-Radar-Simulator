@@ -126,12 +126,12 @@ export const TOWER_VOICE_PROFILES: TowerVoiceProfile[] = [
     packSpeakerId: 'tower_charon',
     localProfileId: 'tower_charon',
     voiceType: 'TOWER',
-    label: 'Ryan · UK Deep Male Tower Controller',
-    shortLabel: 'TWR: Ryan (UK Deep M)',
+    label: 'Ryan · UK Male Tower Controller',
+    shortLabel: 'TWR: Ryan (UK · Deep)',
     gender: 'M',
     preferredLocale: 'en-GB',
-    basePitch: 0.87,
-    baseRate: 1.13,
+    basePitch: 0.92,
+    baseRate: 1.18,
   },
   {
     id: 'fenrir',
@@ -139,11 +139,11 @@ export const TOWER_VOICE_PROFILES: TowerVoiceProfile[] = [
     localProfileId: 'tower_fenrir',
     voiceType: 'TOWER',
     label: 'Guy · US Firm Male Tower Controller',
-    shortLabel: 'TWR: Guy (US Firm M)',
+    shortLabel: 'TWR: Guy (US · Firm)',
     gender: 'M',
     preferredLocale: 'en-US',
-    basePitch: 0.95,
-    baseRate: 1.16,
+    basePitch: 0.96,
+    baseRate: 1.19,
   },
   {
     id: 'kore',
@@ -151,11 +151,11 @@ export const TOWER_VOICE_PROFILES: TowerVoiceProfile[] = [
     localProfileId: 'tower_kore',
     voiceType: 'TOWER',
     label: 'Sonia · Clear Female Tower Controller',
-    shortLabel: 'TWR: Sonia (UK Clear F)',
+    shortLabel: 'TWR: Sonia (US · Clear)',
     gender: 'F',
     preferredLocale: 'en-GB',
-    basePitch: 1.09,
-    baseRate: 1.14,
+    basePitch: 1.08,
+    baseRate: 1.18,
   },
   {
     id: 'zephyr',
@@ -163,11 +163,11 @@ export const TOWER_VOICE_PROFILES: TowerVoiceProfile[] = [
     localProfileId: 'approach_zephyr',
     voiceType: 'APPROACH',
     label: 'Isabella · UK Calm Approach Director',
-    shortLabel: 'APP: Isabella (UK F)',
+    shortLabel: 'APP: Isabella (UK · Radar)',
     gender: 'F',
     preferredLocale: 'en-GB',
     basePitch: 1.04,
-    baseRate: 1.13,
+    baseRate: 1.17,
   },
   {
     id: 'puck',
@@ -175,11 +175,11 @@ export const TOWER_VOICE_PROFILES: TowerVoiceProfile[] = [
     localProfileId: 'ground_puck',
     voiceType: 'GROUND',
     label: 'Puck · US Brisk Ground Controller',
-    shortLabel: 'GND: Puck (US M)',
+    shortLabel: 'GND: Puck (US · Taxi)',
     gender: 'M',
     preferredLocale: 'en-US',
     basePitch: 1.01,
-    baseRate: 1.17,
+    baseRate: 1.21,
   },
 ];
 
@@ -573,7 +573,7 @@ export function resolveOfflinePilotProfile<T extends VoiceLike>(
     rate = Math.min(1.22, rate + 0.06);
     pitch = Math.min(1.16, pitch + 0.04);
     packPlaybackRate = 1.05;
-    kokoroSpeed = Math.min(1.3, kokoroSpeed + 0.06);
+    kokoroSpeed = Math.min(1.32, kokoroSpeed + 0.06);
   }
 
   const carrierCenterHz = matchedProfile.voiceConfig.carrierCenterHz || 1160 + (hash % 8) * 95;
@@ -1112,7 +1112,7 @@ export class RadioAudioEngine {
       rate = Math.min(1.22, rate + 0.06);
       pitch = Math.min(1.16, pitch + 0.04);
       packPlaybackRate = 1.05;
-      speed = Math.min(1.3, speed + 0.06);
+      speed = Math.min(1.32, speed + 0.06);
     }
 
     return {
@@ -1706,8 +1706,11 @@ export class RadioAudioEngine {
       body.toUpperCase().includes(upperCallsign) ||
       body.toLowerCase().includes(telephony.toLowerCase());
 
-    if (alreadyHasCallsign) return body;
-    return `${body}, ${item.callsign}${item.options?.isHeavy ? ' heavy' : ''}`;
+    const withCallsign = alreadyHasCallsign
+      ? body
+      : `${body.replace(/[.!?]+$/, '')}, ${item.callsign}${item.options?.isHeavy ? ' heavy' : ''}`;
+
+    return /[.!?]$/.test(withCallsign) ? withCallsign : `${withCallsign}.`;
   }
 
   private async transmitControllerTurn(params: {
@@ -1780,7 +1783,7 @@ export class RadioAudioEngine {
         voiceId: towerResolved.localProfile.id,
         voiceType: towerResolved.localProfile.voiceType,
         speed: item.options?.isEmergency
-          ? Math.min(1.3, towerResolved.localProfile.speed + 0.06)
+          ? Math.min(1.32, towerResolved.localProfile.speed + 0.06)
           : towerResolved.localProfile.speed,
         priority: item.priority === 'EMERGENCY' ? 'critical' : 'high',
         timeoutMs: canUseSpriteFallback ? 1100 : 4800,

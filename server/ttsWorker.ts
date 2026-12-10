@@ -7,7 +7,7 @@
 import { parentPort, isMainThread } from 'node:worker_threads';
 import { env } from '@huggingface/transformers';
 import { KokoroTTS } from 'kokoro-js';
-import { encodeWavPcm16 } from './wavEncoder';
+import { encodeWavPcm16, conditionSpeechWaveform } from './wavEncoder';
 
 type WorkerInboundMessage =
   | {
@@ -33,6 +33,27 @@ type WorkerInboundMessage =
 let ttsInstance: KokoroTTS | null = null;
 let loadedKey: string | null = null;
 let loadingPromise: Promise<KokoroTTS> | null = null;
+
+/**
+ * Shapes normalized aviation text for natural Kokoro-82M prosody & downward sentence cadence.
+ */
+export function prepareTextForKokoro(text: string, stability: number = 0.88): string {
+  let clean = text
+    .replace(/[;—–]+/g, ', ')
+    .replace(/\s*,(?!\d)\s*/g, ', ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (stability >= 0.88) {
+    // Crisp uniform micro-beats for steady ATC cadence
+    clean = clean.replace(/\.{2,}/g, '.');
+  }
+
+  if (clean.length > 0 && !/[.!?]$/.test(clean)) {
+    clean = `${clean}.`;
+  }
+  return clean;
+}
 
 function configureOfflineTransformers(modelsRootDir: string) {
   const normalizedRoot = modelsRootDir.endsWith('/') ? modelsRootDir : `${modelsRootDir}/`;
@@ -120,7 +141,8 @@ if (!isMainThread && parentPort) {
         if (!ttsInstance) {
           throw new Error('Kokoro model not loaded in background worker');
         }
-        const rawAudio = await ttsInstance.generate(msg.text, {
+        const prosodyText = prepareTextForKokoro(msg.text, msg.stability);
+        const rawAudio = await ttsInstance.generate(prosodyText, {
           voice: msg.kokoroVoiceId as Parameters<KokoroTTS['generate']>[1] extends infer O
             ? O extends { voice?: infer V }
               ? V
@@ -129,7 +151,8 @@ if (!isMainThread && parentPort) {
           speed: msg.speed,
         });
 
-        const wavBuffer = encodeWavPcm16(rawAudio.audio, rawAudio.sampling_rate);
+        const conditioned = conditionSpeechWaveform(rawAudio.audio, rawAudio.sampling_rate);
+        const wavBuffer = encodeWavPcm16(conditioned, rawAudio.sampling_rate);
         const wavBytes = new Uint8Array(
           wavBuffer.buffer,
           wavBuffer.byteOffset,
@@ -137,7 +160,7 @@ if (!isMainThread && parentPort) {
         ).slice();
 
         const generationMs = Math.round(performance.now() - start);
-        const durationSec = Number((rawAudio.audio.length / rawAudio.sampling_rate).toFixed(3));
+        const durationSec = Number((conditioned.length / rawAudio.sampling_rate).toFixed(3));
 
         port.postMessage(
           {

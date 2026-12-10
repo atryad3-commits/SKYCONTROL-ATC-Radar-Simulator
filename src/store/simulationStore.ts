@@ -783,9 +783,9 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
 
     const isClimb = target > ac.altitude;
     const actionWord = isClimb
-      ? pickVariant(['climb', 'climb and maintain'])
-      : pickVariant(['descend', 'descend and maintain']);
-    const pilotAction = isClimb ? 'Climbing' : 'Descending to';
+      ? pickVariant(['climb', 'climb maintain'])
+      : pickVariant(['descend', 'descend maintain']);
+    const pilotAction = isClimb ? 'Climbing' : 'Descending';
     const altText = formatReadableAlt(target);
     const reqText = formatReadableAlt(requested);
     const qnhTag = !isClimb && target < 8000 ? `, QNH ${weather.qnh}` : '';
@@ -841,18 +841,18 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
 
     const verb =
       target < ac.indicatedAirspeed - 5
-        ? pickVariant(['reduce speed to', 'speed'])
+        ? pickVariant(['reduce speed', 'speed'])
         : target > ac.indicatedAirspeed + 5
-        ? pickVariant(['increase speed to', 'speed'])
+        ? pickVariant(['increase speed', 'speed'])
         : 'maintain speed';
     const pilotPhrase = clampedHigh
       ? `Unable ${requested} knots, ${perf.name} max speed ${bounds.maxSpeedKt} knots, maintaining ${target} knots`
       : clampedLow
       ? `Unable ${requested} knots, minimum speed ${bounds.minSpeedKt} knots, maintaining ${target} knots`
       : target < ac.indicatedAirspeed - 5
-      ? `Reducing speed ${target} knots`
+      ? `Speed ${target} knots`
       : target > ac.indicatedAirspeed + 5
-      ? `Increasing to ${target} knots`
+      ? `Speed ${target} knots`
       : `Maintaining ${target} knots`;
 
     logCommsExchange(
@@ -1154,7 +1154,7 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
       get,
       set,
       ac,
-      `${ac.callsign}, cleared ${resolvedPlan.assignedStarName} arrival, proceed direct ${routeText}, descend to ${altText}, expect ILS runway ${targetRwyId}`,
+      `${ac.callsign}, cleared ${resolvedPlan.assignedStarName} arrival, direct ${routeText}, descend ${altText}, expect ILS runway ${targetRwyId}`,
       `${pilotPhrase}, ${pilotTag(ac)}`,
       pilotPhrase,
       { atcRole: 'APPROACH', priority: ac.isEmergency ? 'EMERGENCY' : 'ATC_CLEARANCE' }
@@ -1207,7 +1207,7 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
       get,
       set,
       ac,
-      `${ac.callsign}, turn heading ${hdgStr} for ${sideWord} runway ${rwyGeom.id}, descend to ${altText} QNH ${weather.qnh}, speed ${baseVec.speedKt} knots`,
+      `${ac.callsign}, turn heading ${hdgStr} for ${sideWord} runway ${rwyGeom.id}, descend ${altText}, QNH ${weather.qnh}, speed ${baseVec.speedKt} knots`,
       `${pilotPhrase}, ${pilotTag(ac)}`,
       pilotPhrase,
       { atcRole: 'APPROACH', priority: ac.isEmergency ? 'EMERGENCY' : 'ATC_CLEARANCE' }
@@ -1259,7 +1259,7 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
       get,
       set,
       ac,
-      `${ac.callsign}, turn heading ${hdgStr}, intercept final runway ${rwyGeom.id}, descend to ${altText} QNH ${weather.qnh}`,
+      `${ac.callsign}, turn heading ${hdgStr}, intercept final runway ${rwyGeom.id}, descend ${altText}, QNH ${weather.qnh}`,
       `${pilotPhrase}, ${pilotTag(ac)}`,
       pilotPhrase,
       { atcRole: 'APPROACH', priority: ac.isEmergency ? 'EMERGENCY' : 'ATC_CLEARANCE' }
@@ -1333,7 +1333,7 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
       get,
       set,
       ac,
-      `${ac.callsign}, turn heading ${hdgStr}, descend to ${altText} QNH ${weather.qnh}, cleared ILS runway ${runwayId}`,
+      `${ac.callsign}, turn heading ${hdgStr}, descend ${altText}, QNH ${weather.qnh}, cleared ILS runway ${runwayId}`,
       `${pilotPhrase}, ${pilotTag(ac)}`,
       pilotPhrase
     );
@@ -1511,7 +1511,7 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
       get,
       set,
       ac,
-      `${ac.callsign}, go around, climb straight ahead to ${altStr}`,
+      `${ac.callsign}, go around, climb straight ahead ${altStr}`,
       `${pilotPhrase}, ${pilotTag(ac)}`,
       pilotPhrase,
       { atcRole: 'TOWER', priority: ac.isEmergency ? 'EMERGENCY' : 'CRITICAL_ATC' }

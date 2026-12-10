@@ -1,6 +1,6 @@
 {
-  "schemaVersion": 3,
-  "updatedAt": "2026-11-16T09:56:04.209Z",
+  "schemaVersion": 4,
+  "updatedAt": "2026-12-10T06:49:33.281Z",
   "migrations": [
     {
       "version": 1,
@@ -19,6 +19,12 @@
       "id": "003_init_global_audio_settings",
       "description": "Create persistent global Audio Studio settings (default voices, radio quality preset, cache limit, background gen)",
       "appliedAt": "2026-11-16T09:56:04.209Z"
+    },
+    {
+      "version": 4,
+      "id": "004_upgrade_kokoro_roster_icao",
+      "description": "Upgrade unmodified default Kokoro voice roster from D/D+ to Grade C..A neural speakers with brisk ICAO cadence",
+      "appliedAt": "2026-12-10T06:49:33.281Z"
     }
   ]
 }

@@ -5,6 +5,7 @@ import {
   sanitizeVhfSettings,
   buildSaturationCurve,
   computeDropoutAndFadingEnvelope,
+  computeLinearSquelchEnvelope,
   generateVhfNoiseAndCracklePcm,
 } from '../src/audio/vhfRadioDsp';
 import { radioAudio } from '../src/audio/radioAudio';
@@ -162,5 +163,24 @@ describe('Professional Aviation VHF Radio DSP Engine', () => {
     expect(audioEngine.getVhfSettings().pttDurationMs).toBe(145);
     expect(audioEngine.getVhfSettings().cockpitNoiseEnabled).toBe(false);
     expect(audioEngine.getVhfSettings().noiseIntensity).toBe(0.51);
+  });
+
+  it('produces a monotonic linear squelch tail envelope and mild default airband noise', () => {
+    const env = computeLinearSquelchEnvelope(200, 0.36, 0.12);
+    expect(env[0]).toBe(0);
+    expect(env[env.length - 1]).toBe(0);
+
+    const peakIdx = env.indexOf(Math.max(...Array.from(env)));
+    expect(peakIdx).toBeGreaterThan(10);
+    expect(peakIdx).toBeLessThan(40);
+    expect(env[peakIdx]).toBeCloseTo(0.36, 5);
+
+    // Strictly linear non-increasing decay after peak down to 0
+    for (let i = peakIdx + 1; i < env.length; i++) {
+      expect(env[i]).toBeLessThanOrEqual(env[i - 1] + 1e-6);
+    }
+
+    expect(VHF_RADIO_PRESETS.normal_aviation.settings.noiseIntensity).toBeLessThan(0.3);
+    expect(VHF_RADIO_PRESETS.normal_aviation.settings.signalStrength).toBeGreaterThanOrEqual(0.85);
   });
 });

@@ -91,22 +91,22 @@ export const VHF_RADIO_PRESETS: Record<
     id: 'normal_aviation',
     name: 'Normal Aviation Radio',
     shortName: 'Normal',
-    description: 'Authentic everyday terminal & tower VHF airband transceiver with balanced hiss & PTT.',
+    description: 'Realistic everyday terminal & tower VHF airband transceiver with mild static & linear squelch.',
     settings: {
       enabled: true,
-      noiseIntensity: 0.34,
-      signalStrength: 0.82,
-      distortion: 0.22,
-      compression: 0.68,
-      staticFrequency: 1450,
-      dropoutProbability: 0.05,
-      transmissionVolume: 0.92,
-      pttDurationMs: 75,
-      bandpassLowHz: 310,
-      bandpassHighHz: 3000,
-      radioClarity: 0.72,
+      noiseIntensity: 0.24,
+      signalStrength: 0.86,
+      distortion: 0.16,
+      compression: 0.62,
+      staticFrequency: 1420,
+      dropoutProbability: 0.02,
+      transmissionVolume: 0.94,
+      pttDurationMs: 70,
+      bandpassLowHz: 315,
+      bandpassHighHz: 2980,
+      radioClarity: 0.78,
       cockpitNoiseEnabled: true,
-      cockpitNoiseLevel: 0.25,
+      cockpitNoiseLevel: 0.18,
     },
   },
   weak_signal: {
@@ -414,24 +414,24 @@ export function createVhfProcessingChain(
     3800
   );
 
-  // 1. VHF Narrow-Band Filter (High-Pass + Role Presence Peaking + Low-Pass)
+  // 1. VHF Narrow-Band Filter (Smooth Butterworth-style High-Pass + Role Presence Peaking + Low-Pass)
   const highpass = ctx.createBiquadFilter();
   highpass.type = 'highpass';
   highpass.frequency.value = lowCutoff;
-  highpass.Q.value = 0.85;
+  highpass.Q.value = 0.72;
 
   const presence = ctx.createBiquadFilter();
   presence.type = 'peaking';
   presence.frequency.value =
-    options?.bandpassHz ?? (role === 'TOWER' ? 1380 : 1520);
-  presence.Q.value = 0.95 + (1 - s.radioClarity) * 0.4;
-  // Balanced mid-band push preserves individual timbre & gender while cutting through static
-  presence.gain.value = (role === 'PILOT' ? 2.4 : 1.6) + s.radioClarity * 2.8;
+    options?.bandpassHz ?? (role === 'TOWER' ? 1380 : 1500);
+  presence.Q.value = 0.85 + (1 - s.radioClarity) * 0.35;
+  // Balanced mid-band clarity preserves natural timbre & gender while cutting through mild static
+  presence.gain.value = (role === 'PILOT' ? 1.8 : 1.4) + s.radioClarity * 2.1;
 
   const lowpass = ctx.createBiquadFilter();
   lowpass.type = 'lowpass';
   lowpass.frequency.value = highCutoff;
-  lowpass.Q.value = 0.85;
+  lowpass.Q.value = 0.72;
 
   // 2. Mild Analog VHF Saturation (gracefully bypassed if WaveShaperNode is unavailable)
   const shaper =
@@ -448,8 +448,8 @@ export function createVhfProcessingChain(
   agc.threshold.value = -10 - s.compression * 15; // -10dB .. -25dB
   agc.knee.value = 10 - s.compression * 5;
   agc.ratio.value = 2.0 + s.compression * 7.5; // 2:1 .. 9.5:1
-  agc.attack.value = 0.004;
-  agc.release.value = 0.11;
+  agc.attack.value = 0.005;
+  agc.release.value = 0.09;
 
   // 4. Signal Fading & Micro-Dropout Envelope Node
   const fadingGain = ctx.createGain();
@@ -510,13 +510,60 @@ export function createVhfProcessingChain(
 export interface ActiveCarrierBedHandle {
   noiseSource: AudioBufferSourceNode;
   humOsc: OscillatorNode;
-  cockpitOsc?: OscillatorNode;
+  cockpitSource?: AudioBufferSourceNode;
   masterGain: GainNode;
 }
 
 /**
- * Starts the continuous multi-layer VHF carrier noise, static crackles, avionics hum,
- * and optional cockpit background bed during an active transmission.
+ * Computes a clean VHF linear squelch tail envelope:
+ * rapid gate opening up to peakGain followed by a strict linear decay to zero.
+ */
+export function computeLinearSquelchEnvelope(
+  length: number,
+  peakGain: number,
+  attackFraction: number = 0.14
+): Float32Array<ArrayBuffer> {
+  const safeLen = Math.max(4, Math.floor(length));
+  const out = new Float32Array(new ArrayBuffer(safeLen * 4));
+  const peak = Math.max(0, peakGain);
+  const attackIdx = Math.max(1, Math.min(safeLen - 2, Math.round(safeLen * clamp(attackFraction, 0.05, 0.4))));
+  const decaySpan = Math.max(1, safeLen - 1 - attackIdx);
+
+  for (let i = 0; i < safeLen; i++) {
+    if (i <= attackIdx) {
+      out[i] = peak * (i / attackIdx);
+    } else {
+      const t = (i - attackIdx) / decaySpan;
+      out[i] = Math.max(0, peak * (1 - t));
+    }
+  }
+  out[safeLen - 1] = 0;
+  return out;
+}
+
+/**
+ * Generates soft broadband cockpit air-pack / wind rumble PCM (zero harsh sawtooth buzz).
+ */
+function generateCockpitAirflowPcm(
+  sampleRate: number,
+  durationSec: number,
+  seed: number
+): Float32Array<ArrayBuffer> {
+  const length = Math.max(1024, Math.floor(sampleRate * durationSec));
+  const out = new Float32Array(new ArrayBuffer(length * 4));
+  const rand = mulberry32(seed);
+  let brown = 0;
+  for (let i = 0; i < length; i++) {
+    const white = rand() * 2 - 1;
+    brown = (brown + 0.025 * white) / 1.025;
+    out[i] = clamp(brown * 2.8, -0.85, 0.85);
+  }
+  return out;
+}
+
+/**
+ * Starts the continuous multi-layer VHF carrier noise, static crackles, subtle avionics hum,
+ * and soft filtered cockpit air-pack rumble during an active transmission.
  */
 export function startVhfCarrierBed(
   ctx: AudioContext,
@@ -531,12 +578,8 @@ export function startVhfCarrierBed(
   try {
     const now = ctx.currentTime;
     const loopSec = 3.0;
-    const pcm = generateVhfNoiseAndCracklePcm(
-      ctx.sampleRate,
-      loopSec,
-      s,
-      Math.floor(now * 1000) + (speaker === 'PILOT' ? 55 : 11)
-    );
+    const seed = Math.floor(now * 1000) + (speaker === 'PILOT' ? 55 : 11);
+    const pcm = generateVhfNoiseAndCracklePcm(ctx.sampleRate, loopSec, s, seed);
 
     const noiseBuffer = ctx.createBuffer(1, pcm.length, ctx.sampleRate);
     noiseBuffer.getChannelData(0).set(pcm);
@@ -553,9 +596,9 @@ export function startVhfCarrierBed(
         : s.staticFrequency,
       now
     );
-    bandpass.Q.setValueAtTime(speaker === 'PILOT' ? 1.15 : 0.95, now);
+    bandpass.Q.setValueAtTime(speaker === 'PILOT' ? 1.05 : 0.9, now);
 
-    // Subtle 400Hz AC aircraft bus hum on pilots or 110Hz ground power on ATC
+    // Subtle aircraft/tower equipment hum
     const humOsc = ctx.createOscillator();
     humOsc.type = 'sine';
     humOsc.frequency.setValueAtTime(
@@ -564,39 +607,43 @@ export function startVhfCarrierBed(
     );
     const humGain = ctx.createGain();
     humGain.gain.setValueAtTime(
-      (speaker === 'PILOT' ? 0.0038 : 0.0014) * masterVolume * s.transmissionVolume,
+      (speaker === 'PILOT' ? 0.0022 : 0.0009) * masterVolume * s.transmissionVolume,
       now
     );
 
-    // Optional cockpit air-pack / engine low-mid drone when enabled
-    let cockpitOsc: OscillatorNode | undefined;
+    // Soft low-passed cockpit air-pack rumble when enabled (replaces synthetic sawtooth buzz)
+    let cockpitSource: AudioBufferSourceNode | undefined;
     if (s.cockpitNoiseEnabled && speaker === 'PILOT' && s.cockpitNoiseLevel > 0.02) {
-      cockpitOsc = ctx.createOscillator();
-      cockpitOsc.type = 'sawtooth';
-      cockpitOsc.frequency.setValueAtTime(86, now);
+      const airPcm = generateCockpitAirflowPcm(ctx.sampleRate, 2.5, seed + 409);
+      const airBuffer = ctx.createBuffer(1, airPcm.length, ctx.sampleRate);
+      airBuffer.getChannelData(0).set(airPcm);
+
+      cockpitSource = ctx.createBufferSource();
+      cockpitSource.buffer = airBuffer;
+      cockpitSource.loop = true;
 
       const cockpitFilter = ctx.createBiquadFilter();
       cockpitFilter.type = 'lowpass';
-      cockpitFilter.frequency.setValueAtTime(220, now);
+      cockpitFilter.frequency.setValueAtTime(175, now);
 
       const cockpitGain = ctx.createGain();
-      cockpitGain.gain.setValueAtTime(0.011 * s.cockpitNoiseLevel * masterVolume, now);
+      cockpitGain.gain.setValueAtTime(0.012 * s.cockpitNoiseLevel * masterVolume, now);
 
-      cockpitOsc.connect(cockpitFilter);
+      cockpitSource.connect(cockpitFilter);
       cockpitFilter.connect(cockpitGain);
       cockpitGain.connect(ctx.destination);
-      cockpitOsc.start(now);
+      cockpitSource.start(now);
     }
 
     const masterGain = ctx.createGain();
-    const baseRoleScale = speaker === 'PILOT' ? 0.075 : 0.048;
+    const baseRoleScale = speaker === 'PILOT' ? 0.056 : 0.036;
     const noiseLevel = clamp(
       baseRoleScale * (0.2 + s.noiseIntensity * 1.15 + (1 - s.signalStrength) * 0.45) * masterVolume * s.transmissionVolume,
       0.001,
-      0.22
+      0.20
     );
 
-    const rampSec = clamp(s.pttDurationMs / 1000 * 0.45, 0.015, 0.08);
+    const rampSec = clamp((s.pttDurationMs / 1000) * 0.4, 0.014, 0.065);
     masterGain.gain.setValueAtTime(0.0001, now);
     masterGain.gain.linearRampToValueAtTime(noiseLevel, now + rampSec);
 
@@ -609,7 +656,7 @@ export function startVhfCarrierBed(
     noiseSource.start(now);
     humOsc.start(now);
 
-    return { noiseSource, humOsc, cockpitOsc, masterGain };
+    return { noiseSource, humOsc, cockpitSource, masterGain };
   } catch {
     return null;
   }
@@ -624,17 +671,17 @@ export function stopVhfCarrierBed(
     const now = ctx.currentTime;
     handle.masterGain.gain.cancelScheduledValues(now);
     handle.masterGain.gain.setValueAtTime(Math.max(0.0001, handle.masterGain.gain.value), now);
-    handle.masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.04);
-    handle.noiseSource.stop(now + 0.045);
-    handle.humOsc.stop(now + 0.045);
-    handle.cockpitOsc?.stop(now + 0.045);
+    handle.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.035);
+    handle.noiseSource.stop(now + 0.04);
+    handle.humOsc.stop(now + 0.04);
+    handle.cockpitSource?.stop(now + 0.04);
   } catch {
     // Ignore stopped nodes
   }
 }
 
 /**
- * Plays realistic Push-To-Talk (PTT) mechanical mic activation click + squelch opening/tail burst.
+ * Plays realistic Push-To-Talk (PTT) filtered mic keyswitch transient + linear squelch tail burst.
  */
 export function playVhfPttTransient(
   ctx: AudioContext,
@@ -649,33 +696,48 @@ export function playVhfPttTransient(
   try {
     const now = ctx.currentTime;
     const baseDurSec = clamp(s.pttDurationMs / 1000, 0.025, 0.22);
-    const tailDur = phase === 'END' ? baseDurSec * 1.15 : baseDurSec * 0.78;
+    const tailDur = phase === 'END' ? clamp(baseDurSec * 1.1, 0.05, 0.14) : clamp(baseDurSec * 0.6, 0.025, 0.075);
     const vol = masterVolume * s.transmissionVolume;
 
-    // 1. Mechanical PTT keyswitch click (fast transient pitch drop)
-    const clickOsc = ctx.createOscillator();
-    clickOsc.type = 'triangle';
-    clickOsc.frequency.setValueAtTime(
-      phase === 'START' ? clickFreqHz : clickFreqHz * 0.64,
-      now
-    );
-    clickOsc.frequency.exponentialRampToValueAtTime(95, now + 0.018);
+    // 1. Subtle mechanical mic keyswitch thump (short filtered impulse, zero synth chirp)
+    const clickLen = Math.max(64, Math.floor(ctx.sampleRate * 0.012));
+    const clickBuf = ctx.createBuffer(1, clickLen, ctx.sampleRate);
+    const clickData = clickBuf.getChannelData(0);
+    for (let i = 0; i < clickLen; i++) {
+      const t = i / clickLen;
+      const damp = 1 - t;
+      clickData[i] = ((Math.random() * 2 - 1) * 0.65 + Math.sin(2 * Math.PI * 190 * (i / ctx.sampleRate)) * 0.35) * damp * damp;
+    }
+
+    const clickNode = ctx.createBufferSource();
+    clickNode.buffer = clickBuf;
+
+    const clickFilter = ctx.createBiquadFilter();
+    clickFilter.type = 'bandpass';
+    clickFilter.frequency.setValueAtTime(phase === 'START' ? clamp(clickFreqHz, 600, 1400) : clamp(clickFreqHz * 0.72, 450, 1100), now);
+    clickFilter.Q.setValueAtTime(1.8, now);
 
     const clickGain = ctx.createGain();
-    clickGain.gain.setValueAtTime(clamp(0.16 * vol, 0.01, 0.35), now);
-    clickGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.024);
+    clickGain.gain.setValueAtTime(clamp(0.11 * vol, 0.01, 0.22), now);
+    clickGain.gain.linearRampToValueAtTime(0, now + 0.012);
 
-    clickOsc.connect(clickGain);
+    clickNode.connect(clickFilter);
+    clickFilter.connect(clickGain);
     clickGain.connect(ctx.destination);
-    clickOsc.start(now);
-    clickOsc.stop(now + 0.026);
+    clickNode.start(now);
+    clickNode.stop(now + 0.014);
 
-    // 2. Squelch carrier gate noise tail (stronger & slightly brighter on unkey)
+    // 2. Authentic VHF receiver linear squelch gate burst + linear decay tail
     const bufferSize = Math.max(256, Math.floor(ctx.sampleRate * tailDur));
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
+    const squelchEnv = computeLinearSquelchEnvelope(
+      bufferSize,
+      phase === 'END' ? 0.36 : 0.20,
+      phase === 'END' ? 0.12 : 0.20
+    );
     for (let i = 0; i < bufferSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * (phase === 'END' ? 0.38 : 0.22);
+      data[i] = (Math.random() * 2 - 1) * squelchEnv[i];
     }
 
     const noiseNode = ctx.createBufferSource();
@@ -684,19 +746,18 @@ export function playVhfPttTransient(
     const bandpass = ctx.createBiquadFilter();
     bandpass.type = 'bandpass';
     bandpass.frequency.setValueAtTime(
-      phase === 'END' ? clamp(s.staticFrequency * 1.18, 800, 2900) : s.staticFrequency,
+      phase === 'END' ? clamp(s.staticFrequency * 1.15, 800, 2900) : s.staticFrequency,
       now
     );
-    bandpass.Q.setValueAtTime(phase === 'END' ? 1.55 : 1.25, now);
+    bandpass.Q.setValueAtTime(phase === 'END' ? 1.35 : 1.1, now);
 
-    const noiseScale = clamp(0.03 + s.noiseIntensity * 0.09, 0.025, 0.14) * vol;
+    const noiseScale = clamp(0.024 + s.noiseIntensity * 0.075, 0.02, 0.12) * vol;
+    const peakLevel = phase === 'END' ? noiseScale * 1.25 : noiseScale * 0.72;
     const noiseGain = ctx.createGain();
-    noiseGain.gain.setValueAtTime(0.002, now);
-    noiseGain.gain.linearRampToValueAtTime(
-      phase === 'END' ? noiseScale * 1.35 : noiseScale * 0.75,
-      now + Math.min(0.014, tailDur * 0.3)
-    );
-    noiseGain.gain.exponentialRampToValueAtTime(0.0008, now + tailDur);
+    const peakAt = now + Math.min(0.011, tailDur * 0.22);
+    noiseGain.gain.setValueAtTime(0.001, now);
+    noiseGain.gain.linearRampToValueAtTime(peakLevel, peakAt);
+    noiseGain.gain.linearRampToValueAtTime(0, now + tailDur);
 
     noiseNode.connect(bandpass);
     bandpass.connect(noiseGain);

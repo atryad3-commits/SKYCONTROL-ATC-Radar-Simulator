@@ -194,7 +194,11 @@ export class AudioLibraryManager {
         if (!existing) {
           this.entries.set(assetId, fresh);
         } else {
-          // Keep generation telemetry, update catalog metadata if needed
+          // Keep generation telemetry unless underlying Kokoro speaker changed
+          const speakerChanged =
+            Boolean(existing.kokoroSpeakerId) &&
+            existing.kokoroSpeakerId !== profile.voiceConfig.kokoroVoiceId;
+
           existing.voiceType = profile.voiceType;
           existing.group = item.group;
           existing.category = item.category;
@@ -204,6 +208,20 @@ export class AudioLibraryManager {
           existing.phraseHash = fresh.phraseHash;
           existing.kokoroSpeakerId = profile.voiceConfig.kokoroVoiceId;
           if (!existing.modelVersion) existing.modelVersion = profile.modelRef;
+
+          if (speakerChanged && existing.status === 'ready') {
+            try {
+              const oldPath = this.resolveDiskPath(existing);
+              if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
+            } catch {
+              // Ignore unlink cleanup errors
+            }
+            existing.status = 'missing';
+            existing.duration = 0;
+            existing.sizeBytes = 0;
+            existing.audioHash = null;
+            existing.quality = null;
+          }
         }
       }
     }

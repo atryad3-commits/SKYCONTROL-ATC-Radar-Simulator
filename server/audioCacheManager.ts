@@ -85,6 +85,7 @@ export class AudioCacheManager {
       .createHash('sha256')
       .update(
         JSON.stringify([
+          'kokoro-pcm-v2',
           params.modelRef,
           params.voiceId,
           params.kokoroVoiceId,

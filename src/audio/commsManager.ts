@@ -49,10 +49,10 @@ export interface PttTimingConfig {
 }
 
 export const DEFAULT_PTT_TIMING: PttTimingConfig = {
-  keyUpLeadMs: 45,
-  interTurnGapMs: 210,
-  unkeyTailMs: 55,
-  betweenTransmissionsMs: 130,
+  keyUpLeadMs: 32,
+  interTurnGapMs: 145,
+  unkeyTailMs: 52,
+  betweenTransmissionsMs: 95,
 };
 
 export interface CommsQueuePayload<TOptions = unknown> {

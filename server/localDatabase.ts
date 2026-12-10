@@ -15,7 +15,22 @@ import {
 import { DEFAULT_VOICE_PROFILES, MAX_VOICE_PROFILES, VoiceProfile } from '../shared/ttsTypes';
 import { VHF_RADIO_PRESETS, VhfQualityPresetId } from '../src/audio/vhfRadioDsp';
 
-export const CURRENT_AUDIO_DB_SCHEMA_VERSION = 3;
+export const CURRENT_AUDIO_DB_SCHEMA_VERSION = 4;
+
+const LEGACY_LOW_GRADE_KOKORO_VOICES = new Set([
+  'bm_lewis',
+  'am_onyx',
+  'am_liam',
+  'bf_alice',
+  'bm_daniel',
+  'am_adam',
+  'am_echo',
+  'am_eric',
+  'am_santa',
+  'af_jessica',
+  'af_river',
+  'bf_lily',
+]);
 
 export class LocalAudioDatabase {
   private readonly dataDir: string;
@@ -126,6 +141,61 @@ export class LocalAudioDatabase {
         3,
         '003_init_global_audio_settings',
         'Create persistent global Audio Studio settings (default voices, radio quality preset, cache limit, background gen)'
+      );
+    }
+
+    // Migration 004: Upgrade legacy default Kokoro D/D+ speakers to Grade C..A roster + brisk ICAO pacing
+    if (!appliedVersions.has(4)) {
+      const existingProfiles = this.readJsonSafe<VoiceProfile[]>(this.profilesPath);
+      if (Array.isArray(existingProfiles) && existingProfiles.length > 0) {
+        const defaultById = new Map(DEFAULT_VOICE_PROFILES.map(p => [p.id, p]));
+        let changed = false;
+
+        const upgraded = existingProfiles.map(prof => {
+          const def = defaultById.get(prof.id);
+          if (!def) return prof;
+
+          const isUnmodifiedFactoryDefault = prof.updatedAt === '2026-11-15T00:00:00.000Z';
+          const usesLegacyLowGrade = LEGACY_LOW_GRADE_KOKORO_VOICES.has(
+            prof.voiceConfig?.kokoroVoiceId || ''
+          );
+
+          if (!isUnmodifiedFactoryDefault && !usesLegacyLowGrade) {
+            return prof;
+          }
+
+          changed = true;
+          return {
+            ...def,
+            voiceConfig: { ...def.voiceConfig },
+            enabled: prof.enabled,
+            updatedAt: new Date().toISOString(),
+          };
+        });
+
+        if (changed) {
+          this.writeJsonAtomic(this.profilesPath, upgraded);
+        }
+      }
+
+      // Remove stale audio-cache WAV files generated under pre-v4 pipeline
+      const cacheDir = path.join(this.dataDir, 'audio-cache');
+      if (fs.existsSync(cacheDir)) {
+        try {
+          for (const entry of fs.readdirSync(cacheDir)) {
+            if (entry.endsWith('.wav') || entry === 'metadata.json') {
+              fs.unlinkSync(path.join(cacheDir, entry));
+            }
+          }
+        } catch {
+          // Ignore non-critical cleanup failure
+        }
+      }
+
+      recordMigration(
+        4,
+        '004_upgrade_kokoro_roster_icao',
+        'Upgrade unmodified default Kokoro voice roster from D/D+ to Grade C..A neural speakers with brisk ICAO cadence'
       );
     }
 
